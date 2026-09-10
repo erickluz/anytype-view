@@ -100,7 +100,13 @@
                     </div>
                     <div class="card-body">
                         <div class="contribution-chart" id="activityHistory" aria-label="Mapa anual de atividade inferida"></div>
-                        <div class="pause-note-list" id="pauseNoteList" aria-live="polite"></div>
+                        <section class="pause-note-panel" id="pauseNotePanel">
+                            <button class="pause-note-panel-toggle" id="pauseNoteListToggle" type="button" aria-expanded="true" aria-controls="pauseNoteList">
+                                <span>Pausas anotadas</span>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+                            </button>
+                            <div class="pause-note-list" id="pauseNoteList" aria-live="polite"></div>
+                        </section>
                     </div>
                 </div>
             </section>
@@ -419,6 +425,15 @@
                 <label class="col-12 col-sm-6 form-label">Início<input class="form-control mt-1" id="pauseStartDate" type="date" required></label>
                 <label class="col-12 col-sm-6 form-label">Fim<input class="form-control mt-1" id="pauseEndDate" type="date" required></label>
                 <label class="col-12 form-label">Justificativa<textarea class="form-control mt-1" id="pauseReason" rows="3" maxlength="500" required placeholder="Ex.: viagem, prazo no trabalho, questões pessoais"></textarea></label>
+                <fieldset class="col-12 pause-note-color-picker">
+                    <legend class="form-label mb-1">Cor no gráfico</legend>
+                    <div class="pause-note-color-options" role="radiogroup" aria-label="Cor da pausa anotada">
+                        <label class="pause-note-color-option" title="Violeta"><input type="radio" name="pauseNoteColor" value="#7c3aed" checked><span style="--pause-note-color: #7c3aed"></span><span class="visually-hidden">Violeta</span></label>
+                        <label class="pause-note-color-option" title="Azul"><input type="radio" name="pauseNoteColor" value="#2563eb"><span style="--pause-note-color: #2563eb"></span><span class="visually-hidden">Azul</span></label>
+                        <label class="pause-note-color-option" title="Âmbar"><input type="radio" name="pauseNoteColor" value="#d97706"><span style="--pause-note-color: #d97706"></span><span class="visually-hidden">Âmbar</span></label>
+                        <label class="pause-note-color-option" title="Rosa"><input type="radio" name="pauseNoteColor" value="#db2777"><span style="--pause-note-color: #db2777"></span><span class="visually-hidden">Rosa</span></label>
+                    </div>
+                </fieldset>
             </div>
             <p class="small text-danger mt-3 mb-0" id="pauseNoteError" role="alert"></p>
         </div>

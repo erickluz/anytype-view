@@ -19,6 +19,37 @@ let topicProgressState = { items: [], page: 1, direction: 'desc' };
 let activityChartView = 'recent';
 let studyPauseNotes = [];
 let editingPauseNoteId = null;
+const PAUSE_NOTE_COLORS = new Set(['#7c3aed', '#2563eb', '#d97706', '#db2777']);
+const DASHBOARD_TIME_ZONE = 'America/Sao_Paulo';
+let dashboardDate = currentDashboardDate();
+
+function currentDashboardDate() {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: DASHBOARD_TIME_ZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts();
+    const valueByType = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${valueByType.year}-${valueByType.month}-${valueByType.day}`;
+}
+
+async function refreshDashboardForNewDay() {
+    const nextDate = currentDashboardDate();
+    if (nextDate === dashboardDate) return;
+
+    try {
+        const [dashboard, pauseNotes] = await Promise.all([
+            getJson('/api/dashboard/preview', { cache: 'no-store' }),
+            getJson('/api/study-pause-notes', { cache: 'no-store' })
+        ]);
+        studyPauseNotes = pauseNotes;
+        renderDashboard(dashboard);
+        dashboardDate = nextDate;
+    } catch (error) {
+        console.warn('Não foi possível atualizar o painel ao virar o dia.', error);
+    }
+}
 
 function applyTheme(theme) {
     const isDark = theme === 'dark';
@@ -176,6 +207,16 @@ function pauseNotesForDate(notes, date) {
     return notes.filter(note => note.startDate <= date && note.endDate >= date);
 }
 
+function pauseNoteColor(note) {
+    return PAUSE_NOTE_COLORS.has(note.color) ? note.color : '#7c3aed';
+}
+
+function togglePauseNoteList() {
+    const panel = document.getElementById('pauseNotePanel');
+    const isCollapsed = panel.classList.toggle('is-collapsed');
+    document.getElementById('pauseNoteListToggle').setAttribute('aria-expanded', String(!isCollapsed));
+}
+
 function renderActivityHistory(points, pauseNotes) {
     const container = document.getElementById('activityHistory');
     if (!points.length) {
@@ -208,7 +249,8 @@ function renderActivityHistory(points, pauseNotes) {
         const count = point.value;
         const notes = pauseNotesForDate(pauseNotes, point.date);
         const noteText = notes.length ? ` · pausa: ${notes.map(note => note.reason).join(' / ')}` : '';
-        return `<span class="contribution-day contribution-level-${levelFor(count)}${notes.length ? ' contribution-day-noted' : ''}" tabindex="0" data-tooltip="${escapeHtml(`${label}: ${count} ${count === 1 ? 'alteração inferida' : 'alterações inferidas'}${noteText}`)}" aria-label="${escapeHtml(`${label}: ${count} alterações inferidas${noteText}`)}"></span>`;
+        const pauseColor = notes.length ? pauseNoteColor(notes[0]) : '';
+        return `<span class="contribution-day contribution-level-${levelFor(count)}${notes.length ? ' contribution-day-noted' : ''}"${pauseColor ? ` style="--pause-note-color: ${pauseColor}"` : ''} tabindex="0" data-tooltip="${escapeHtml(`${label}: ${count} ${count === 1 ? 'alteração inferida' : 'alterações inferidas'}${noteText}`)}" aria-label="${escapeHtml(`${label}: ${count} alterações inferidas${noteText}`)}"></span>`;
     }).join('')}</div>`).join('');
 
     const labels = monthLabels.map(item => `<span style="grid-column: ${item.week + 1}">${item.label}</span>`).join('');
@@ -346,7 +388,8 @@ function renderActivitySixMonths(points, pauseNotes) {
         const startX = xFor(startIndex);
         const endX = xFor(endIndex);
         const label = `${formatPausePeriod(note)}: ${note.reason}`;
-        return `<g class="activity-pause-band" tabindex="0" role="img" aria-label="${escapeHtml(label)}" data-pause-tooltip="${escapeHtml(label)}"><rect x="${startX.toFixed(2)}" y="${padding.top}" width="${Math.max(endX - startX, 3).toFixed(2)}" height="${plotHeight}"></rect><line x1="${startX.toFixed(2)}" x2="${startX.toFixed(2)}" y1="${padding.top}" y2="${height - padding.bottom}"></line></g>`;
+        const color = pauseNoteColor(note);
+        return `<g class="activity-pause-band" style="--pause-note-color: ${color}" tabindex="0" role="img" aria-label="${escapeHtml(label)}" data-pause-tooltip="${escapeHtml(label)}"><rect x="${startX.toFixed(2)}" y="${padding.top}" width="${Math.max(endX - startX, 3).toFixed(2)}" height="${plotHeight}"></rect><line x1="${startX.toFixed(2)}" x2="${startX.toFixed(2)}" y1="${padding.top}" y2="${height - padding.bottom}"></line></g>`;
     }).join('');
     const dots = sixMonthsOfActivity.map((point, index) => {
         const date = new Date(`${point.date}T00:00:00`).toLocaleDateString('pt-BR');
@@ -374,10 +417,9 @@ function renderActivitySixMonths(points, pauseNotes) {
 
 function renderPauseNoteList(notes) {
     const container = document.getElementById('pauseNoteList');
-    const visibleNotes = notes.slice(0, 4);
-    container.innerHTML = visibleNotes.length ? `<div class="pause-note-list-title">Pausas anotadas</div>${visibleNotes.map(note => `
-        <article class="pause-note-item"><div><strong>${escapeHtml(formatPausePeriod(note))}</strong><span>${escapeHtml(note.reason)}</span></div><div class="pause-note-actions"><button class="pause-note-icon-button" type="button" data-edit-pause-note="${note.id}" aria-label="Editar anotação de ${escapeHtml(formatPausePeriod(note))}" title="Editar anotação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.7 5.3 4 4M4 20l4.2-1 10.5-10.5a2.8 2.8 0 0 0-4-4L4.2 15z"/></svg></button><button class="pause-note-icon-button" type="button" data-delete-pause-note="${note.id}" aria-label="Excluir anotação de ${escapeHtml(formatPausePeriod(note))}" title="Excluir anotação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v5M14 11v5M9 7l1-2h4l1 2m-9 0 1 13h10l1-13"/></svg></button></div></article>
-    `).join('')}` : '';
+    container.innerHTML = notes.length ? notes.map(note => `
+        <article class="pause-note-item"><i class="pause-note-color-dot" style="--pause-note-color: ${pauseNoteColor(note)}" aria-hidden="true"></i><div><strong>${escapeHtml(formatPausePeriod(note))}</strong><span>${escapeHtml(note.reason)}</span></div><div class="pause-note-actions"><button class="pause-note-icon-button" type="button" data-edit-pause-note="${note.id}" aria-label="Editar anotação de ${escapeHtml(formatPausePeriod(note))}" title="Editar anotação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.7 5.3 4 4M4 20l4.2-1 10.5-10.5a2.8 2.8 0 0 0-4-4L4.2 15z"/></svg></button><button class="pause-note-icon-button" type="button" data-delete-pause-note="${note.id}" aria-label="Excluir anotação de ${escapeHtml(formatPausePeriod(note))}" title="Excluir anotação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v5M14 11v5M9 7l1-2h4l1 2m-9 0 1 13h10l1-13"/></svg></button></div></article>
+    `).join('') : '<p class="pause-note-empty mb-0">Nenhuma pausa anotada.</p>';
     container.querySelectorAll('[data-edit-pause-note]').forEach(button => button.addEventListener('click', () => openPauseNoteDialog(studyPauseNotes.find(note => note.id === button.dataset.editPauseNote))));
     container.querySelectorAll('[data-delete-pause-note]').forEach(button => button.addEventListener('click', () => deletePauseNote(button.dataset.deletePauseNote)));
 }
@@ -392,6 +434,7 @@ function openPauseNoteDialog(note = null) {
         document.getElementById('pauseStartDate').value = note.startDate;
         document.getElementById('pauseEndDate').value = note.endDate;
         document.getElementById('pauseReason').value = note.reason;
+        document.querySelector(`input[name="pauseNoteColor"][value="${pauseNoteColor(note)}"]`).checked = true;
     } else {
         document.getElementById('pauseNoteForm').reset();
         const now = new Date();
@@ -408,6 +451,7 @@ async function savePauseNote(event) {
     const startDate = document.getElementById('pauseStartDate').value;
     const endDate = document.getElementById('pauseEndDate').value;
     const reason = document.getElementById('pauseReason').value.trim();
+    const color = document.querySelector('input[name="pauseNoteColor"]:checked').value;
     if (endDate < startDate) {
         error.textContent = 'A data final deve ser igual ou posterior à data inicial.';
         return;
@@ -415,7 +459,7 @@ async function savePauseNote(event) {
     try {
         const method = editingPauseNoteId ? 'PUT' : 'POST';
         const url = editingPauseNoteId ? `/api/study-pause-notes/${editingPauseNoteId}` : '/api/study-pause-notes';
-        const note = await getJson(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate, endDate, reason }) });
+        const note = await getJson(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate, endDate, reason, color }) });
         studyPauseNotes = editingPauseNoteId
             ? studyPauseNotes.map(existingNote => existingNote.id === note.id ? note : existingNote)
             : [note, ...studyPauseNotes];
@@ -865,6 +909,7 @@ document.getElementById('topicProgressNext').addEventListener('click', () => {
 document.getElementById('activityChartPrevious').addEventListener('click', () => changeActivityChart('previous'));
 document.getElementById('activityChartNext').addEventListener('click', () => changeActivityChart('next'));
 document.getElementById('addPauseNoteButton').addEventListener('click', openPauseNoteDialog);
+document.getElementById('pauseNoteListToggle').addEventListener('click', togglePauseNoteList);
 document.getElementById('pauseNoteForm').addEventListener('submit', savePauseNote);
 document.getElementById('closePauseNoteDialog').addEventListener('click', () => document.getElementById('pauseNoteDialog').close());
 document.getElementById('cancelPauseNote').addEventListener('click', () => document.getElementById('pauseNoteDialog').close());
@@ -909,4 +954,9 @@ loadStatus().catch(error => {
     document.getElementById('healthStatus').textContent = 'Erro';
     document.getElementById('syncMessage').textContent = `Erro ao carregar status: ${error.message}`;
     showSyncToast('Erro ao carregar status', error.message, 'danger');
+});
+
+window.setInterval(refreshDashboardForNewDay, 60_000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshDashboardForNewDay();
 });

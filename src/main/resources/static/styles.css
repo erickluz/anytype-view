@@ -587,19 +587,20 @@ h1,
 }
 
 .activity-pause-band rect {
-    fill: rgb(245 158 11 / 14%);
+    fill: var(--pause-note-color);
+    fill-opacity: 0.14;
     cursor: help;
 }
 
 .activity-pause-band line {
-    stroke: #d97706;
+    stroke: var(--pause-note-color);
     stroke-dasharray: 4 3;
     stroke-width: 1.5;
     pointer-events: none;
 }
 
 .activity-pause-band:focus-visible rect {
-    stroke: #fbbf24;
+    stroke: var(--pause-note-color);
     stroke-width: 2;
 }
 
@@ -656,36 +657,92 @@ h1,
     r: 4;
 }
 
-.pause-note-list {
+.pause-note-panel {
     border-top: 1px solid var(--av-border);
-    display: grid;
-    gap: 0.5rem;
     margin-top: 1.25rem;
-    padding-top: 1rem;
 }
 
-.pause-note-list-title {
-    color: var(--cui-secondary-color);
+.pause-note-panel-toggle {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--av-ink);
+    display: flex;
     font-size: 0.75rem;
     font-weight: 700;
+    justify-content: space-between;
+    padding: 0.875rem 0;
+    text-align: start;
     text-transform: uppercase;
+    width: 100%;
+}
+
+.pause-note-panel-toggle svg {
+    fill: none;
+    height: 1rem;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    transition: transform 160ms ease;
+    width: 1rem;
+}
+
+.pause-note-panel.is-collapsed .pause-note-panel-toggle svg {
+    transform: rotate(-90deg);
+}
+
+.pause-note-panel.is-collapsed .pause-note-list {
+    display: none;
+}
+
+.pause-note-list {
+    display: grid;
+    gap: 0.5rem;
+    height: 13rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 0.5rem 0 0;
+    scrollbar-color: var(--av-border) transparent;
+}
+
+.pause-note-empty {
+    color: var(--cui-secondary-color);
+    font-size: 0.875rem;
+    padding-top: 0.25rem;
 }
 
 .pause-note-item {
     align-items: center;
     display: flex;
-    gap: 1rem;
+    gap: 0.625rem;
     justify-content: space-between;
+    min-height: 3.75rem;
+    padding-right: 0.25rem;
 }
 
-.pause-note-item div {
+.pause-note-item > div:nth-child(2) {
     display: grid;
     gap: 0.125rem;
+    min-width: 0;
+    flex: 1;
 }
 
 .pause-note-item span {
     color: var(--cui-secondary-color);
     font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pause-note-color-dot {
+    background: var(--pause-note-color);
+    border-radius: 999px;
+    display: block;
+    flex: 0 0 auto;
+    height: 0.625rem;
+    width: 0.625rem;
 }
 
 .pause-note-actions {
@@ -724,8 +781,52 @@ h1,
 }
 
 .contribution-day-noted {
-    box-shadow: 0 0 0 2px #f59e0b;
+    box-shadow: 0 0 0 2px var(--pause-note-color);
     position: relative;
+}
+
+.pause-note-color-picker {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.pause-note-color-options {
+    display: flex;
+    gap: 0.625rem;
+}
+
+.pause-note-color-option {
+    cursor: pointer;
+    display: inline-flex;
+    position: relative;
+}
+
+.pause-note-color-option input {
+    height: 1px;
+    opacity: 0;
+    position: absolute;
+    width: 1px;
+}
+
+.pause-note-color-option span:not(.visually-hidden) {
+    background: var(--pause-note-color);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px var(--av-border);
+    height: 1.5rem;
+    transition: box-shadow 120ms ease, transform 120ms ease;
+    width: 1.5rem;
+}
+
+.pause-note-color-option input:checked + span {
+    box-shadow: 0 0 0 2px var(--cui-body-bg), 0 0 0 4px var(--pause-note-color);
+    transform: scale(1.08);
+}
+
+.pause-note-color-option input:focus-visible + span {
+    outline: 2px solid var(--av-ink);
+    outline-offset: 3px;
 }
 
 .pause-note-dialog {
