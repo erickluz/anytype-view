@@ -113,7 +113,11 @@ public class AnytypeGatewayImpl implements AnytypeGateway {
     private JsonNode findSpace() {
         List<JsonNode> spaces = fetchPaginated("/v1/spaces");
         String expectedSpaceName = normalizeName(anytypeProperties.spaceName());
+        if (anytypeProperties.spaceId() == null || anytypeProperties.spaceId().isBlank()) {
+            throw new IllegalStateException("Configure o ID do espaço compartilhado antes de sincronizar.");
+        }
         return spaces.stream()
+            .filter(space -> anytypeProperties.spaceId().equals(space.path("id").asText()))
             .filter(space -> expectedSpaceName.equals(normalizeName(requiredText(space, "name"))))
             .findFirst()
             .orElseThrow(() -> new IllegalStateException(

@@ -26,8 +26,11 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DashboardGatewayImpl implements DashboardGateway {
 
     private static final ZoneId DASHBOARD_ZONE = ZoneId.of("America/Sao_Paulo");
@@ -314,6 +317,7 @@ public class DashboardGatewayImpl implements DashboardGateway {
                 relevant_properties_json
             from snapshot_object
             where daily_snapshot_id = ?
+            order by anytype_object_id
             """,
             (resultSet, rowNum) -> toSnapshotObjectRow(resultSet),
             snapshotId

@@ -28,6 +28,15 @@ public class SnapshotGatewayImpl implements SnapshotGateway {
     @Override
     @Transactional
     public SnapshotSummaryDTO saveDailySnapshot(AnytypeSnapshotDataDTO snapshotData) {
+        // Um único espaço alimenta tanto o snapshot diário quanto o histórico de atividade.
+        if (!Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+            "select pg_try_advisory_xact_lock(91324501)", Boolean.class
+        ))) {
+            throw new IllegalStateException("Outra sincronização está gravando o histórico. Tente novamente.");
+        }
+        if (snapshotData.objects().isEmpty()) {
+            throw new IllegalStateException("O Anytype não retornou objetos. O histórico foi preservado.");
+        }
         OffsetDateTime now = OffsetDateTime.now(SNAPSHOT_ZONE);
         LocalDate snapshotDate = now.toLocalDate();
         String syncRunId = UUID.randomUUID().toString();
@@ -58,38 +67,38 @@ public class SnapshotGatewayImpl implements SnapshotGateway {
             snapshotChecksum(snapshotData)
         );
 
-        for (AnytypeObjectSnapshotDTO object : snapshotData.objects()) {
-            jdbcTemplate.update(
-                """
-                insert into snapshot_object (
-                    id,
-                    daily_snapshot_id,
-                    anytype_object_id,
-                    anytype_type_id,
-                    anytype_type_key,
-                    anytype_type_name,
-                    object_name,
-                    archived,
-                    created_date,
-                    last_modified_date,
-                    relevant_properties_hash,
-                    relevant_properties_json
-                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                UUID.randomUUID().toString(),
-                snapshotId,
-                object.anytypeObjectId(),
-                object.anytypeTypeId(),
-                object.anytypeTypeKey(),
-                object.anytypeTypeName(),
-                object.objectName(),
-                object.archived() ? 1 : 0,
-                object.createdDate(),
-                object.lastModifiedDate(),
-                object.relevantPropertiesHash(),
-                object.relevantPropertiesJson()
-            );
-        }
+        jdbcTemplate.batchUpdate(
+            """
+            insert into snapshot_object (
+                id,
+                daily_snapshot_id,
+                anytype_object_id,
+                anytype_type_id,
+                anytype_type_key,
+                anytype_type_name,
+                object_name,
+                archived,
+                created_date,
+                last_modified_date,
+                relevant_properties_hash,
+                relevant_properties_json
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            snapshotData.objects(), 250, (statement, object) -> {
+                statement.setString(1, UUID.randomUUID().toString());
+                statement.setString(2, snapshotId);
+                statement.setString(3, object.anytypeObjectId());
+                statement.setString(4, object.anytypeTypeId());
+                statement.setString(5, object.anytypeTypeKey());
+                statement.setString(6, object.anytypeTypeName());
+                statement.setString(7, object.objectName());
+                statement.setInt(8, object.archived() ? 1 : 0);
+                statement.setString(9, object.createdDate());
+                statement.setString(10, object.lastModifiedDate());
+                statement.setString(11, object.relevantPropertiesHash());
+                statement.setString(12, object.relevantPropertiesJson());
+            }
+        );
 
         int activityDays = saveActivityDays(snapshotData, now);
         return new SnapshotSummaryDTO(
@@ -124,24 +133,20 @@ public class SnapshotGatewayImpl implements SnapshotGateway {
             }
         }
 
-        for (Map.Entry<LocalDate, Integer> entry : countsByDate.entrySet()) {
-            jdbcTemplate.update(
-                "delete from activity_day where activity_date = ? and source = ?",
-                entry.getKey().toString(),
-                "LAST_MODIFIED_DATE"
-            );
-            jdbcTemplate.update(
-                """
-                insert into activity_day (id, activity_date, source, object_count, created_at)
-                values (?, ?, ?, ?, ?)
-                """,
-                UUID.randomUUID().toString(),
-                entry.getKey().toString(),
-                "LAST_MODIFIED_DATE",
-                entry.getValue(),
-                now.toString()
-            );
-        }
+        jdbcTemplate.batchUpdate(
+            """
+            insert into activity_day (id, activity_date, source, object_count, created_at)
+            values (?, ?, 'LAST_MODIFIED_DATE', ?, ?)
+            on conflict (activity_date, source) do update
+            set object_count = excluded.object_count, created_at = excluded.created_at
+            """,
+            countsByDate.entrySet(), 250, (statement, entry) -> {
+                statement.setString(1, UUID.randomUUID().toString());
+                statement.setString(2, entry.getKey().toString());
+                statement.setInt(3, entry.getValue());
+                statement.setString(4, now.toString());
+            }
+        );
 
         return countsByDate.size();
     }

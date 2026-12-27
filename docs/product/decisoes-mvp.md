@@ -6,7 +6,7 @@ Este documento registra as decisões consolidadas para orientar a implementaçã
 
 Construir um sistema local, single-user e somente leitura em relação ao Anytype para dar visibilidade ao progresso de estudos registrado no espaço Evolução Técnica.
 
-O Anytype permanece como fonte de verdade dos dados de conhecimento. O sistema auxiliar calcula métricas, mantém histórico mínimo local e apresenta um dashboard.
+O Anytype permanece como fonte de verdade dos dados de conhecimento. O sistema auxiliar calcula métricas, mantém histórico mínimo compartilhado na rede local e apresenta um dashboard.
 
 ## Escopo Confirmado
 
@@ -15,7 +15,7 @@ O Anytype permanece como fonte de verdade dos dados de conhecimento. O sistema a
 - Leitura dos tipos centrais: Tema, Conceito, Checkpoint de Conhecimento e Aplicação.
 - Leitura das propriedades necessárias para reconstruir a modelagem existente.
 - Cálculo do estado atual em memória a partir dos dados consultados no Anytype.
-- Persistência local apenas de histórico mínimo e snapshots diários.
+- Persistência de histórico mínimo, snapshots diários e anotações de pausa na rede local.
 - Dashboard local simples.
 - Sincronização manual e automática.
 
@@ -45,17 +45,9 @@ O Anytype é a fonte de verdade para:
 
 O banco local não deve ser tratado como réplica do Anytype. Ele existe apenas para armazenar histórico de observação e dados mínimos necessários para métricas temporais.
 
-## Persistência Local
+## Persistência na rede local
 
-Banco recomendado para o MVP: SQLite.
-
-Motivos:
-
-- adequado para aplicação local e single-user;
-- não exige servidor;
-- baixo esforço operacional;
-- simples de empacotar futuramente;
-- suficiente para snapshots, alterações detectadas e métricas históricas.
+Windows e macOS usam o mesmo PostgreSQL 16 no servidor local. Cada computador executa o View e consulta o Anytype local. O usuário é o mesmo nos dois dispositivos. O histórico requer acesso ao servidor e a aplicação não cria uma base alternativa quando está desconectada. A [operação do banco](../architecture/postgresql.md) descreve instalação, acesso, backups e recuperação.
 
 O sistema deve evitar duplicar dados completos do Anytype. Não devem ser persistidos no banco local:
 
@@ -77,7 +69,7 @@ O histórico mínimo pode conter:
 - hash das propriedades relevantes;
 - propriedades relevantes para métricas, em formato normalizado ou JSON reduzido.
 
-Além dos dados observados, o sistema pode guardar anotações locais de interrupções de estudo. Cada anotação contém data inicial, data final e justificativa curta. Essas anotações não alteram nem complementam os dados de conhecimento do Anytype: servem apenas como contexto visual para os gráficos de atividade.
+Além dos dados observados, o sistema guarda anotações de interrupções de estudo compartilhadas entre os dispositivos. Cada anotação contém data inicial, data final, cor e justificativa curta. Elas servem apenas como contexto visual para os gráficos de atividade.
 
 ## Estratégia de Cálculo
 
@@ -271,7 +263,7 @@ Como a API key será cadastrada manualmente, o fluxo `POST /v1/auth/challenges` 
 ## Sequência Incremental de Implementação
 
 1. Criar bootstrap Spring Boot local.
-2. Configurar SQLite.
+2. Configurar PostgreSQL na rede local.
 3. Implementar configuração local do Anytype.
 4. Implementar client REST somente leitura.
 5. Validar conexão com Anytype.

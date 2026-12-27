@@ -1,4 +1,5 @@
 spring:
+  flyway:
+    enabled: false
   datasource:
-    url: jdbc:sqlite:target/test-data/anytype-view-test.sqlite
-    driver-class-name: org.sqlite.JDBC
+    url: jdbc:postgresql://127.0.0.1:1/av_test

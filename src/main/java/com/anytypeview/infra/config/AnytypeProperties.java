@@ -7,6 +7,7 @@ public record AnytypeProperties(
     String baseUrl,
     String version,
     String apiKey,
-    String spaceName
+    String spaceName,
+    String spaceId
 ) {
 }

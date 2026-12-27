@@ -1,0 +1,4 @@
+private/
+tls/
+backups/
+*.log
